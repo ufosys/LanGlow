@@ -1,10 +1,10 @@
 package com.langlow.app
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.graphics.Bitmap
-import android.os.Build
-import android.os.PersistableBundle
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -13,7 +13,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -21,12 +20,10 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.google.zxing.BarcodeFormat
-import com.google.zxing.EncodeHintType
-import com.google.zxing.qrcode.QRCodeWriter
-import kotlinx.coroutines.Dispatchers
+import com.journeyapps.barcodescanner.CaptureActivity
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 @Composable
 fun SetupPage(model: GlowModel) {
@@ -36,10 +33,58 @@ fun SetupPage(model: GlowModel) {
     var hint by remember { mutableStateOf("") }
     var finding by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
-    var sharing by remember { mutableStateOf(false) }
+    var modal by remember { mutableStateOf<SetupModal?>(null) }
+    var scanError by remember { mutableStateOf<String?>(null) }
     var importing by remember { mutableStateOf(false) }
     var pasted by remember { mutableStateOf("") }
     var reveal by remember { mutableStateOf(false) }
+    val scanner = rememberLauncherForActivityResult(ScanContract()) { result ->
+        val payload = result.contents
+        if (payload != null) {
+            val scanned = SetupQr.parse(payload)
+            if (scanned == null) {
+                scanError = "That isn’t a valid LanGlow setup QR. Ask for a new code."
+            } else {
+                // Keep the other transport local when importing a single shared mode.
+                val value = if (scanned.mode == Mode.DIRECT) scanned.copy(bridge = draft.bridge)
+                    else scanned.copy(id = draft.id, key = draft.key, ip = draft.ip)
+                draft = value
+                reveal = false
+                pasted = ""
+                importing = false
+                hint = ""
+                saving = true
+                scope.launch {
+                    try {
+                        // Saving closes setup and triggers the activity's immediate status read.
+                        if (!model.save(value)) scanError = "Couldn’t save this setup. Try again."
+                    } finally {
+                        saving = false
+                    }
+                }
+            }
+        }
+    }
+
+    fun launchScanner() {
+        val options = ScanOptions()
+            .setCaptureActivity(CaptureActivity::class.java)
+            .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+            .setOrientationLocked(false) // The manifest fixes portrait even when launched in landscape.
+            .setBeepEnabled(false)
+            .setBarcodeImageEnabled(false)
+            .setPrompt("Scan a LanGlow setup QR")
+        try {
+            scanner.launch(options)
+        } catch (_: RuntimeException) {
+            scanError = "Couldn’t open the camera. Import Setup JSON instead."
+        }
+    }
+
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) launchScanner()
+        else scanError = "Camera permission denied. Allow it in Settings or import Setup JSON instead."
+    }
     val direct = draft.mode == Mode.DIRECT
     val c = MaterialTheme.colorScheme
     Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
@@ -100,7 +145,7 @@ fun SetupPage(model: GlowModel) {
                         saving = false
                     }
                 }
-            }, enabled = !saving && !finding, modifier = Modifier.fillMaxWidth().height(50.dp)) {
+            }, enabled = !saving && !finding, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
                 Text("Save and connect")
             }
         }
@@ -108,6 +153,20 @@ fun SetupPage(model: GlowModel) {
         Panel {
             Text("Import a family member’s settings or share this connection. Direct setup includes the bulb’s private local key.",
                 fontSize = 14.sp, color = c.onSurfaceVariant)
+            Button(onClick = {
+                scanError = null
+                when {
+                    !context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY) ->
+                        scanError = "No camera available. Import Setup JSON instead."
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+                        PackageManager.PERMISSION_GRANTED -> launchScanner()
+                    else -> permission.launch(Manifest.permission.CAMERA)
+                }
+            }, modifier = Modifier.fillMaxWidth(), enabled = !finding && !saving) { Text("Scan Setup QR") }
+            scanError?.let { Text(it, color = c.error, fontSize = 14.sp) }
+            OutlinedButton({ modal = SetupModal.QR }, Modifier.fillMaxWidth(), enabled = draft.problem() == null) {
+                Text("Show Setup QR")
+            }
             OutlinedButton({ importing = !importing }, Modifier.fillMaxWidth()) { Text("Import Setup JSON") }
             if (importing) {
                 OutlinedTextField(pasted, { pasted = it.take(4096) }, modifier = Modifier.fillMaxWidth(),
@@ -125,13 +184,14 @@ fun SetupPage(model: GlowModel) {
                 }, enabled = pasted.isNotBlank()) { Text("Review setup") }
                 if (hint.startsWith("Invalid")) Text(hint, color = c.error, fontSize = 13.sp)
             }
-            OutlinedButton({ sharing = true }, Modifier.fillMaxWidth(), enabled = draft.problem() == null) {
+            OutlinedButton({ modal = SetupModal.JSON }, Modifier.fillMaxWidth(), enabled = draft.problem() == null) {
                 Text("Export Setup JSON")
             }
         }
+        TextButton({ modal = SetupModal.ABOUT }, Modifier.fillMaxWidth()) { Text("About LanGlow") }
         Spacer(Modifier.height(18.dp))
     }
-    if (sharing) ShareDialog(draft.export()) { sharing = false }
+    modal?.let { SetupDialog(it, draft) { modal = null } }
 }
 
 @Composable
@@ -141,47 +201,4 @@ private fun Field(label: String, value: String, masked: Boolean = false,
         label = { Text(label) }, singleLine = true, shape = RoundedCornerShape(15.dp),
         keyboardOptions = KeyboardOptions(keyboardType = if (masked) KeyboardType.Password else keyboard),
         visualTransformation = if (masked) PasswordVisualTransformation() else VisualTransformation.None)
-}
-
-@Composable
-private fun ShareDialog(json: String, close: () -> Unit) {
-    val context = LocalContext.current
-    var visible by remember { mutableStateOf(false) }
-    val code by produceState<Bitmap?>(null, visible, json) {
-        value = if (!visible) null else withContext(Dispatchers.Default) {
-            runCatching {
-                val size = 640
-                val matrix = QRCodeWriter().encode(json, BarcodeFormat.QR_CODE, size, size,
-                    mapOf(EncodeHintType.CHARACTER_SET to "UTF-8"))
-                val pixels = IntArray(size * size) {
-                    if (matrix[it % size, it / size]) android.graphics.Color.BLACK else android.graphics.Color.WHITE
-                }
-                Bitmap.createBitmap(pixels, size, size, Bitmap.Config.ARGB_8888)
-            }.getOrNull()
-        }
-    }
-    AlertDialog(onDismissRequest = close, title = { Text("Share privately") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Anyone with this setup can control your light on Wi-Fi. Only share it with trusted family. Clear the clipboard afterwards.")
-                TextButton({ visible = !visible }) { Text(if (visible) "Hide setup" else "Show JSON and offline QR") }
-                if (visible) {
-                    code?.let { Image(it.asImageBitmap(), "Setup QR", Modifier.fillMaxWidth().aspectRatio(1f)) }
-                    Text(json, fontSize = 12.sp)
-                }
-            }
-        },
-        confirmButton = {
-            Button(onClick = {
-                val clip = ClipData.newPlainText("LanGlow setup", json)
-                if (Build.VERSION.SDK_INT >= 33) {
-                    clip.description.extras = PersistableBundle().apply {
-                        putBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE, true)
-                    }
-                }
-                context.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
-                close()
-            }) { Text("Copy JSON") }
-        },
-        dismissButton = { TextButton(close) { Text("Close") } })
 }

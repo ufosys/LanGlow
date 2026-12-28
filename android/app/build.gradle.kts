@@ -12,10 +12,34 @@ android {
         applicationId = "com.langlow.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.0.1"
     }
-    buildFeatures { compose = true }
+    val signingPath = providers.environmentVariable("LANGLOW_KEYSTORE_PATH").orNull
+    val storePass = providers.environmentVariable("LANGLOW_KEYSTORE_PASSWORD").orNull
+    val alias = providers.environmentVariable("LANGLOW_KEY_ALIAS").orNull
+    val keyPass = providers.environmentVariable("LANGLOW_KEY_PASSWORD").orNull
+    val canSign = listOf(signingPath, storePass, alias, keyPass).all { !it.isNullOrBlank() }
+    signingConfigs {
+        create("release") {
+            if (canSign) {
+                storeFile = file(requireNotNull(signingPath))
+                storePassword = storePass
+                keyAlias = alias
+                keyPassword = keyPass
+            }
+        }
+    }
+    buildTypes {
+        getByName("release") {
+            isMinifyEnabled = false
+            if (canSign) signingConfig = signingConfigs.getByName("release")
+        }
+    }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -36,5 +60,6 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     implementation("com.google.code.gson:gson:2.11.0")
     implementation("com.google.zxing:core:3.5.3")
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0")
     testImplementation("junit:junit:4.13.2")
 }

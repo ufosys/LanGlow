@@ -34,10 +34,41 @@ jobs:
           "$SDKMANAGER" "platforms;android-34" "build-tools;34.0.0"
       - name: Run offline protocol and model tests
         run: gradle testDebugUnitTest
+      - name: Prepare release signing
+        id: signing
+        if: github.event_name != 'pull_request'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        shell: bash
+        run: |
+          if [[ -n "$KEYSTORE_BASE64" ]]; then
+            umask 077
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/langlow-release.jks"
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Build signed release APK
+        if: steps.signing.outputs.ready == 'true'
+        env:
+          LANGLOW_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          LANGLOW_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          LANGLOW_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        shell: bash
+        run: |
+          export LANGLOW_KEYSTORE_PATH="$RUNNER_TEMP/langlow-release.jks"
+          : "${LANGLOW_KEYSTORE_PASSWORD:?Missing KEYSTORE_PASSWORD}"
+          : "${LANGLOW_KEY_ALIAS:?Missing KEY_ALIAS}"
+          : "${LANGLOW_KEY_PASSWORD:?Missing KEY_PASSWORD}"
+          gradle assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk LanGlow.apk
       - name: Build debug APK
+        if: steps.signing.outputs.ready != 'true'
         run: |
           gradle assembleDebug
           cp app/build/outputs/apk/debug/app-debug.apk LanGlow.apk
+      - name: Delete temporary signing key
+        if: always()
+        working-directory: ${{ runner.temp }}
+        run: rm -f -- "$RUNNER_TEMP/langlow-release.jks"
       - uses: actions/upload-artifact@v4
         with:
           name: LanGlow

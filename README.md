@@ -22,7 +22,7 @@ Wipro smart lights use a white-label Tuya platform (**Wipro Next Smart Home**), 
 * **Zero cloud lag:** Instant on/off, brightness, warm-to-cool white (CCT), and RGB color changes—even if your internet goes down.
 * **Native Windows PC control:** Lives quietly in your Windows system tray so you can control your Wipro smart light from your desktop.
 * **Standalone Android app + Widget:** Talks straight to the bulb over Wi-Fi (your PC does not need to be on).
-* **Easy family sharing:** Export your light config as a JSON file and import it on family phones in one tap—no sharing cloud logins.
+* **Easy family sharing:** Scan a setup QR offline or copy the setup JSON between family phones.
 
 ---
 
@@ -41,7 +41,7 @@ Tuya/Wipro bulbs encrypt local LAN commands with a unique 16-character **Local K
 
 1. Pair your Wipro smart light in the **Smart Life** app on 2.4 GHz Wi-Fi.  
    > **Important:** Use **Smart Life** (not the **Wipro Next Smart Home** app) for this one-time pairing—Wipro Next accounts cannot be linked to a Tuya IoT developer project to read the local key. Once you have the key, you don't need either app running.
-2. Assign a **static IP** (DHCP reservation) to the bulb in your router settings so its IP never changes (e.g., `192.168.0.120`).
+2. Assign a **static IP** (DHCP reservation) to the bulb in your router settings so its IP never changes (e.g., `192.168.0.xxx`).
 3. Use **[TinyTuya](https://github.com/jasonacox/tinytuya)** (`python -m tinytuya wizard`) on your PC to pull your bulb's `id`, `key`, and `version` (`3.5`). This generates a `devices.json` file.
 
 ---
@@ -62,16 +62,18 @@ Tuya/Wipro bulbs encrypt local LAN commands with a unique 16-character **Local K
 3. Open **LanGlow → Device setup** and enter:
    * **Device ID:** Your bulb's `id`
    * **Local key:** Your 16-character `key`
-   * **Bulb IP:** Your bulb's static IP (e.g., `192.168.0.120`)
+   * **Bulb IP:** Your bulb's static IP (e.g., `192.168.0.xxx`)
 4. Tap **Save and connect**. Once it shows **Online • Direct**, you can add the **LanGlow** home screen widget from your phone's widget picker.
 
 ---
 
 ### Step 4: Share with Family Phones
 
-1. On your configured Android phone, open **LanGlow → Setup → Family setup** and export the setup JSON file.
-2. Send **`LanGlow.apk`** (or the **[Releases link](https://github.com/ufosys/LanGlow/releases/latest)**) and the exported JSON file to family members.
-3. On their phone, open LanGlow and tap **Import Setup JSON**—no manual typing needed.
+1. Open **Device setup → Family setup → Show Setup QR** on the configured phone.
+2. Connect the family phone to the same Wi-Fi. In LanGlow, choose **Scan Setup QR**, allow camera access, and point the camera at the code. A valid setup saves and connects immediately.
+3. Without a camera, use **Export Setup JSON → Copy JSON** on the first phone and **Import Setup JSON → Review setup → Save and connect** on the second.
+
+**Keep Direct QR codes and JSON private.** They contain the bulb’s local key. Share only with trusted family, avoid screenshots and clear clipboard history after copying. Bridge exports omit the bulb credentials.
 
 ---
 
@@ -98,6 +100,23 @@ Lock your 2.4 GHz IoT Wi-Fi band to **WPA2-PSK (AES)** with a **20 MHz channel w
 
 * **Windows executable:** Install Python dependencies (`pip install -r requirements.txt`) and run `build_exe.bat`.
 * **Android APK:** Open the `android/` directory in Android Studio or build via Gradle (`gradle assembleDebug` / `gradle assembleRelease`).
+
+### Android signing
+
+To sign successive releases with the same key, configure the following GitHub Actions repository secrets. Keep a private backup of the keystore and passwords.
+
+| Secret | Value |
+| --- | --- |
+| `KEYSTORE_BASE64` | Base64-encoded release keystore |
+| `KEYSTORE_PASSWORD` | Keystore password |
+| `KEY_ALIAS` | Signing key alias |
+| `KEY_PASSWORD` | Signing key password |
+
+The workflow uploads `LanGlow.apk`. Pushes to main and manual runs use release signing when the keystore is present. Pull requests and runs without a keystore use a debug build. An incomplete signing configuration fails the release build.
+
+For a signed local build, set `LANGLOW_KEYSTORE_PATH` to the absolute keystore path and set `LANGLOW_KEYSTORE_PASSWORD`, `LANGLOW_KEY_ALIAS`, and `LANGLOW_KEY_PASSWORD` in the environment. Without these, local release builds are unsigned.
+
+Android requires matching signing certificates for updates. Before replacing a debug installation with a differently signed release, export your setup privately so you can restore it if you need to uninstall.
 
 ---
 

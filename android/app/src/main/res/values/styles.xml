@@ -15,7 +15,7 @@
         <item name="android:layout_height">match_parent</item>
         <item name="android:gravity">center</item>
         <item name="android:textSize">12sp</item>
-        <item name="android:textColor">#FFF0DC</item>
+        <item name="android:textColor">@color/widget_action_text</item>
         <item name="android:textStyle">bold</item>
         <item name="android:background">@drawable/widget_action</item>
         <item name="android:layout_marginHorizontal">2dp</item>

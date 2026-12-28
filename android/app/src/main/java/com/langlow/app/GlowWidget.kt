@@ -14,7 +14,13 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.launch
 
 class GlowWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
@@ -27,11 +33,29 @@ class GlowWidget : AppWidgetProvider() {
             super.onReceive(context, intent)
             return
         }
-        render(context, null, "Connecting…")
-        val request = OneTimeWorkRequestBuilder<WidgetWorker>()
-            .setInputData(workDataOf("action" to action, "issued" to System.currentTimeMillis()))
-            .build()
-        WorkManager.getInstance(context).enqueueUniqueWork("com.langlow.app.widget", ExistingWorkPolicy.APPEND_OR_REPLACE, request)
+        val app = context.applicationContext
+        val pendingResult = goAsync()
+        // Enqueue in tap order. Only WorkManager owns the LAN operation, so a
+        // slow Bridge reply can outlive the broadcast without replaying a tap.
+        CoroutineScope(Dispatchers.IO).launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                render(app, null, "Connecting…")
+                val request = OneTimeWorkRequestBuilder<WidgetWorker>()
+                    .setInputData(workDataOf("action" to action, "issued" to System.currentTimeMillis()))
+                    .build()
+                val manager = WorkManager.getInstance(app)
+                manager.enqueueUniqueWork("com.langlow.app.widget", ExistingWorkPolicy.APPEND_OR_REPLACE, request)
+                withTimeoutOrNull(8000L) {
+                    manager.getWorkInfoByIdFlow(request.id).first { it?.state?.isFinished == true }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                render(app, null)
+            } finally {
+                pendingResult.finish()
+            }
+        }
     }
 
     companion object {
