@@ -25,8 +25,13 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
+      - uses: android-actions/setup-android@v3
       - name: Ensure Android 34 is available on the runner
-        run: sdkmanager "platforms;android-34" "build-tools;34.0.0"
+        shell: bash
+        run: |
+          # yes can exit on SIGPIPE when sdkmanager closes stdin. Keep sdkmanager's exit code.
+          set +o pipefail
+          yes | sdkmanager "platforms;android-34" "build-tools;34.0.0"
       - name: Run offline protocol and model tests
         run: gradle testDebugUnitTest
       - name: Build debug APK
