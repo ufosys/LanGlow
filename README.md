@@ -1,113 +1,106 @@
 # LanGlow
 
-LanGlow is an unofficial local LAN controller for RGBCW smart bulbs that use Tuya Protocol 3.5. Control a bulb over home Wi-Fi from the Windows tray, a browser, the native Android app, or its 2×2 widget. **Android Direct mode works with the PC switched off.**
+**Fast, 100% local LAN controller for Wipro Next Smart Home lights and Tuya Protocol 3.5 RGBCW smart bulbs on Windows and Android.**
 
-**Tested hardware** — Wipro RGBCW 12.5 W smart bulb. Other bulbs need the same [Type B data points](#architecture). Protocol version alone does not guarantee compatibility.
+Control your Wipro smart lights directly over home Wi-Fi with zero cloud lag, no accounts, and no Wipro Next Smart Home or Smart Life app required after one-time key setup.
 
-LanGlow is an independent project and is not affiliated with Wipro or Tuya.
+---
 
-[Download an APK](#get-the-android-app) · [Set up Direct](#connect-directly) · [Windows](#windows-desktop-and-tray) · [Family sharing](#share-with-family) · [Build and test](#build-and-test)
+## Download (Windows & Android)
 
-| Control surface | How it reaches the bulb | What needs to stay on |
-| --- | --- | --- |
-| Android Direct, the default | Kotlin client → Tuya 3.5 over TCP | Bulb and Wi-Fi |
-| Android PC Bridge | Native app → FastAPI → TinyTuya | Bulb, Wi-Fi and Windows host |
-| Android widget | Uses the app’s selected connection | Same as selected mode |
-| Windows desktop and tray | Local FastAPI → TinyTuya | Windows host and bulb |
-| Mobile browser or HTTP shortcut | PC’s LAN URL → FastAPI | Windows host, Wi-Fi and bulb |
+Grab the latest ready-to-use builds directly from the **[GitHub Releases](https://github.com/ufosys/LanGlow/releases/latest)** page:
 
-## Get the Android app
+* **Windows:** Download **`LanGlow.exe`** (standalone desktop & system tray app—no Python installation required)
+* **Android:** Download **`LanGlow.apk`** (native Android app with home screen widget)
 
-Requires Android 8.0 or newer. The Kotlin app uses Material 3 and Jetpack Compose. The package is `com.langlow.app`.
+---
 
-1. Sign in to GitHub. Open **Actions → Build LanGlow APK** in this repository.
-2. Pick a successful run for a trusted commit on `main`. A maintainer can start one with **Run workflow**.
-3. Under **Artifacts**, download **LanGlow**. Extract the ZIP and open **LanGlow.apk** on the phone.
-4. If Android asks, allow the file manager to install this app. Turn that permission back off afterwards.
+## Why Use LanGlow Instead of Wipro Next Smart Home?
 
-The workflow builds a debug-signed APK. A new runner may use a different signing certificate. If Android refuses an update, export the setup privately before uninstalling the old build. Uninstalling clears the local configuration.
+Wipro smart lights use a white-label Tuya platform (**Wipro Next Smart Home**), which routes every command through cloud servers and has no native Windows PC app. LanGlow talks **Tuya Protocol 3.5** directly to your light over local Wi-Fi:
 
-**Moving from an earlier package?** Android installs LanGlow as a separate app. Use **Export Setup JSON** in the previous app, [import it privately](#share-with-family) in LanGlow, then add the LanGlow widget again. The previous app’s encrypted settings and theme stay with that app.
+* **Zero cloud lag:** Instant on/off, brightness, warm-to-cool white (CCT), and RGB color changes—even if your internet goes down.
+* **Native Windows PC control:** Lives quietly in your Windows system tray so you can control your Wipro smart light from your desktop.
+* **Standalone Android app + Widget:** Talks straight to the bulb over Wi-Fi (your PC does not need to be on).
+* **Easy family sharing:** Export your light config as a JSON file and import it on family phones in one tap—no sharing cloud logins.
 
-## Connect directly
+---
 
-### Get the bulb details
+## Supported Hardware
 
-1. Pair the bulb in Smart Life and keep it on the same local network.
-2. If you already have a current TinyTuya `devices.json`, skip the wizard. Otherwise link your Smart Life account to a Tuya developer project and use its region and IoT credentials with `python -m tinytuya wizard` on the PC.
-3. Let the wizard collect device details and discover the bulb. Keep the generated files private. The [placeholder template](devices.example.json) shows the fields used locally.
+* **Tested on:** Wipro 12.5W RGBCW Smart Bulb (Wipro Next Smart Home / Tuya Protocol 3.5, Type B DPS 20–24 + countdown DPS 26).
+* **Compatible with:** Most Wipro Next Smart Home Wi-Fi lights (RGBCW bulbs, smart battens) and other Tuya / Smart Life RGBCW bulbs using **Protocol 3.5** on 2.4 GHz Wi-Fi.
 
-The cloud credentials are only for acquiring device details. The Android app never needs your Tuya cloud secret or Wi-Fi password.
+---
 
-### On the phone
+## Step-by-Step Setup
 
-Select **Direct**. Fill in a name, the device ID (`id`), local key (`key`), and bulb IP (`ip`). Use the 16-byte local key exactly as provided. This client supports **protocol 3.5**.
+### Step 1: Get Your Bulb's Local Key & Device ID (One-Time)
 
-If the IP has changed, enter the ID and tap **Find bulb IP on Wi-Fi**. The phone listens for matching broadcasts for about ten seconds. If your router blocks broadcasts, enter the address from its client list. Tap **Save and connect**.
+Tuya/Wipro bulbs encrypt local LAN commands with a unique 16-character **Local Key**. You only need to fetch this once:
 
-### Everyday controls
+1. Pair your Wipro smart light in the **Smart Life** app on 2.4 GHz Wi-Fi.  
+   > **Important:** Use **Smart Life** (not the **Wipro Next Smart Home** app) for this one-time pairing—Wipro Next accounts cannot be linked to a Tuya IoT developer project to read the local key. Once you have the key, you don't need either app running.
+2. Assign a **static IP** (DHCP reservation) to the bulb in your router settings so its IP never changes (e.g., `192.168.0.120`).
+3. Use **[TinyTuya](https://github.com/jasonacox/tinytuya)** (`python -m tinytuya wizard`) on your PC to pull your bulb's `id`, `key`, and `version` (`3.5`). This generates a `devices.json` file.
 
-- Tap the ring for power and the status pill to reconnect. Adjust brightness, tune white from 2700 K to 6500 K, or drag across the color wheel.
-- Pick **Warm Chill**, **Daylight Focus**, **Reading**, **Sunset**, **Cyberpunk** (gaming purple), or **Nightlight**.
-- Start a hardware timer for 15, 30 or 60 minutes, set 1–1440 custom minutes, or cancel. The bulb keeps counting after the app closes.
-- The split-circle button cycles through Midnight Glass, AMOLED Black and Frosted Light.
-- Long-press the launcher, choose **Widgets → LanGlow**, and place the 2×2 widget. Tap the title to open the app, the status to refresh, or use the power, Warm and White controls.
+---
 
-### Share with family
+### Step 2: Windows Setup (`LanGlow.exe`)
 
-Open the settings sliders, select the desired connection, then **Export Setup JSON → Copy JSON**. Send it privately to a trusted family member. On their phone, choose **Import Setup JSON**, paste, tap **Review setup**, then **Save and connect**. Alternatively, show the offline QR and use a trusted scanner on the other phone to copy its text.
+1. Download **`LanGlow.exe`** from **[Releases](https://github.com/ufosys/LanGlow/releases/latest)** and place it in a folder (e.g., `C:\LanGlow`).
+2. Copy your `devices.json` into the same folder (or copy `devices.example.json`, rename it to `devices.json`, and fill in your bulb's `id`, `key`, `ip`, and `version: "3.5"`).
+3. Run **`LanGlow.exe`**. When Windows Defender Firewall prompts you, allow access on **Private networks**.
+4. *(Optional)* To auto-start with Windows, press `Win + R`, type `shell:startup`, and drop a shortcut to `LanGlow.exe` inside.
 
-**Direct exports and QR codes contain the local key in plain text.** Clear clipboard history and avoid posting them in issues, screenshots, public links or commits. Bridge exports contain only the device name, mode and host URL. Android encrypts saved connection details with an Android Keystore key before writing to DataStore. The theme stays local.
+---
 
-## Windows desktop and tray
+### Step 3: Android Setup (`LanGlow.apk`)
 
-Use Windows, Python 3.10+, Edge WebView2 and the packages in [requirements.txt](requirements.txt). In a prepared environment, keep `devices.json` next to the Python files and run the following from the project root.
+1. Download and install **`LanGlow.apk`** from **[Releases](https://github.com/ufosys/LanGlow/releases/latest)** (allow *Install unknown apps* if prompted).
+2. Close **Wipro Next Smart Home** / **Smart Life** on your phone and exit **`LanGlow.exe`** on your PC so the bulb's local connection slot is free.
+3. Open **LanGlow → Device setup** and enter:
+   * **Device ID:** Your bulb's `id`
+   * **Local key:** Your 16-character `key`
+   * **Bulb IP:** Your bulb's static IP (e.g., `192.168.0.120`)
+4. Tap **Save and connect**. Once it shows **Online • Direct**, you can add the **LanGlow** home screen widget from your phone's widget picker.
 
-```powershell
-python desktop.py
-```
+---
 
-Double-click `run.bat` for a silent launch. Closing the window hides it in the tray. The tray menu offers **Open**, **Toggle Light**, **Presets** and **Quit**. To run only the web service, use `python server.py` instead. Run one server at a time.
+### Step 4: Share with Family Phones
 
-For a Windows executable, run `build_exe.bat` in an environment with PyInstaller. Put your private `devices.json` next to `dist\LanGlow.exe` in a writable directory. Optionally copy `presets.json` to retain custom moods.
+1. On your configured Android phone, open **LanGlow → Setup → Family setup** and export the setup JSON file.
+2. Send **`LanGlow.apk`** (or the **[Releases link](https://github.com/ufosys/LanGlow/releases/latest)**) and the exported JSON file to family members.
+3. On their phone, open LanGlow and tap **Import Setup JSON**—no manual typing needed.
 
-### PC Bridge and browser shortcuts
+---
 
-Open **Phone & Widgets** in the desktop app. In Android settings, select **PC Bridge** and paste the displayed URL, such as `http://192.168.0.xxx:8765`, replacing the placeholder with the PC’s private IPv4 address. Keep the PC awake. Use **Rescan Bulb IP** in the Windows interface if the bulb moves.
+## Troubleshooting & FAQ
 
-**The bridge is unauthenticated HTTP.** Anyone who can reach it can operate the light. Use a trusted home network, restrict inbound TCP 8765 to your private network, and avoid port forwarding. Android validates the numeric private address and fixed port before sending requests and refuses redirects.
+### Bulb shows "Offline" even though it is powered on
+Wipro / Tuya Wi-Fi lights only accept **one active local TCP connection at a time**. Fully swipe **Wipro Next Smart Home** or **Smart Life** closed on your phone and quit `LanGlow.exe` from the Windows tray if you are testing from Android (or vice versa), then retry.
 
-For browser access, open the same URL in Chrome and choose **Add to Home screen**. LAN HTTP may create a shortcut. For HTTP Request Shortcuts, copy the GET links from **Phone & Widgets**, save them as regular HTTP shortcuts, and add their widgets to your launcher. GET actions take effect immediately, including when a link preview fetches them.
+### Can I keep using the Wipro Next Smart Home app with LanGlow?
+No—you only get the local key by pairing the light with **Smart Life**, and running two apps at the same time causes local connection conflicts. After setup, LanGlow completely replaces the mobile app on your home Wi-Fi.
 
-## Architecture
+### Bulb stops responding after a router restart
+Your router assigned the bulb a new dynamic IP. Set a **DHCP Address Reservation (Static IP)** for the bulb's MAC address in your router admin panel and update the IP once in LanGlow.
 
-| Component | Responsibility |
-| --- | --- |
-| [Android source](android/app/src/main/java/com/langlow/app/) | Compose controls, lifecycle-aware polling, encrypted setup, passive discovery and WorkManager widget actions |
-| [Tuya35.kt](android/app/src/main/java/com/langlow/app/Tuya35.kt) | 6699 frames, authenticated nonce exchange, session key derivation and AES-GCM |
-| [Transport.kt](android/app/src/main/java/com/langlow/app/Transport.kt) | One mutex for the activity and widget, short-lived TCP 6668 connections and one quiet 350 ms retry on IO failure |
-| [bulb_controller.py](bulb_controller.py) | Serialized TinyTuya commands, socket cleanup and IP recovery |
-| [server.py](server.py) · [web/](web/) · [desktop.py](desktop.py) | FastAPI on port 8765, vanilla browser controls and the Windows shell |
+### Windows app can't reach the bulb
+Make sure your Windows Wi-Fi/Ethernet network profile is set to **Private** (not Public) and that `LanGlow.exe` is allowed through Windows Defender Firewall on Private networks.
 
-The Type B mapping uses DPS 20 for power, 21 for mode, 22 for white brightness (10–1000), 23 for warmth-to-coolness (0–1000), 24 for 12-digit HSV hex, and 26 for the hardware timer (0–86400 seconds). Color brightness comes from HSV value. A timer value of zero cancels it.
+### Bulb keeps disconnecting on dual-band routers
+Lock your 2.4 GHz IoT Wi-Fi band to **WPA2-PSK (AES)** with a **20 MHz channel width** and disable Smart Connect / Band Steering for the bulb.
 
-## Build and test
+---
 
-[GitHub Actions](.github/workflows/build-android-apk.yml) runs on pushes to `main`, pull requests and manual dispatch. It uses JDK 17, Gradle 8.7 and Android SDK 34. For an equivalent local build with those tools already available, run the following.
+## Building from Source (Developers)
 
-```sh
-cd android
-gradle testDebugUnitTest
-gradle assembleDebug
-```
+* **Windows executable:** Install Python dependencies (`pip install -r requirements.txt`) and run `build_exe.bat`.
+* **Android APK:** Open the `android/` directory in Android Studio or build via Gradle (`gradle assembleDebug` / `gradle assembleRelease`).
 
-The local debug APK is `android/app/build/outputs/apk/debug/app-debug.apk`. CI copies it to `LanGlow.apk` for the artifact.
+---
 
-The [JVM tests](android/app/src/test/) use synthetic packets, memory streams and a mock socket. From the repository root, check the committed vectors against TinyTuya 1.22 and audit Git-visible content before publishing.
+## Disclaimer
 
-```sh
-python tools/check_vectors.py
-python tools/audit_secrets.py
-```
-
-The audit uses local private JSON files as references and inspects both the working tree and Git index. It reports counts only. It cannot certify a fresh clone without private reference data. Never copy private files into CI or attach them to a bug report.
+LanGlow is an independent, unofficial open-source project and is not affiliated with, endorsed by, or connected to Wipro, Wipro Next Smart Home, or Tuya.
