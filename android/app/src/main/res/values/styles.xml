@@ -1,0 +1,23 @@
+<resources>
+    <string name="app_name">LanGlow</string>
+    <string name="widget_description">Toggle, choose warm or daylight white, and refresh the bulb status</string>
+    <color name="night">#101116</color>
+    <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/night</item>
+        <item name="android:statusBarColor">@color/night</item>
+        <item name="android:navigationBarColor">@color/night</item>
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+    <style name="WidgetAction">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:textColor">#FFF0DC</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:background">@drawable/widget_action</item>
+        <item name="android:layout_marginHorizontal">2dp</item>
+    </style>
+</resources>

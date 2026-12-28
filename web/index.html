@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0d12">
+<title>LanGlow</title>
+<link rel="icon" href="/icon.svg">
+<link rel="manifest" href="/manifest.json">
+<link rel="stylesheet" href="/styles.css">
+<script defer src="/app.js"></script>
+</head>
+<body>
+<main>
+<header><h1><img src="/icon.svg" alt="">Lan<span>Glow</span></h1>
+<button id="theme" aria-label="Cycle theme"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path fill="currentColor" d="M12 3a9 9 0 0 0 0 18Z"/></svg></button>
+<button id="phone"><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg>Phone &amp; Widgets</button></header>
+<section class="hero">
+<div id="status" role="status">Syncing</div>
+<button id="power" aria-label="Toggle power" aria-pressed="false">
+<svg viewBox="0 0 48 48"><path d="M24 4v19M12 10a19 19 0 1 0 24 0"/></svg>
+<strong id="powerText">—</strong>
+</button>
+</section>
+<section class="panel">
+<div class="modes"><button id="white"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>White</button>
+<button id="color"><i></i>Color</button></div>
+<label for="brightness">Brightness <output id="percent"></output></label>
+<input type="range" id="brightness" min="1" max="100" value="100">
+<div class="second">
+<div id="temperature">
+<label for="temp">Color temperature <output id="kelvin"></output></label>
+<input type="range" id="temp" min="0" max="100">
+<div class="ends"><span>Warm · 2700K</span><span>Cool · 6500K</span></div>
+</div>
+<div id="palette" hidden><label for="picker">Light color <output id="code"></output></label>
+<div id="swatches"><input type="color" id="picker" aria-label="Choose custom color"></div></div>
+</div>
+</section>
+<details id="countdown">
+<summary><svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="8"/><path d="M9 2h6m-3 0v4m0 4v4l3 2m3-8 2-2"/></svg>Timer
+<span id="remaining" role="timer">Off</span></summary>
+<div class="chips">
+<button data-minutes="15">15m</button><button data-minutes="30">30m</button><button data-minutes="60">60m</button>
+<button id="custom" aria-controls="duration" aria-expanded="false">Custom</button><button data-minutes="0">Cancel</button>
+</div>
+<form id="duration" hidden>
+<input id="minutes" type="number" inputmode="numeric" min="1" max="1440" required placeholder="1–1440 minutes" aria-label="Minutes, 1 to 1440">
+<button>Start timer</button></form>
+</details>
+<div class="heading"><h2>Mood presets</h2><button id="save">+ Save Current</button></div>
+<section id="presets"></section>
+</main>
+<dialog id="network"><form method="dialog"><h2>Phone &amp; Widgets</h2><button aria-label="Close">×</button></form>
+<p>Open on your phone using the same Wi-Fi.</p>
+<div id="links"></div>
+<button id="rescan" class="primary">Rescan Bulb IP</button>
+</dialog>
+<dialog id="editor"><form method="dialog"><h2>Save current light</h2><button aria-label="Close">×</button></form>
+<form id="newMood"><input id="name" placeholder="Preset name" aria-label="Preset name" maxlength="28" required autocomplete="off"><button class="primary">Save preset</button></form></dialog>
+<div id="toast" role="status" popover="manual"></div>
+</body>
+</html>

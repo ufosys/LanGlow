@@ -1,0 +1,5 @@
+<network-security-config>
+    <!-- Dynamic LAN addresses cannot be represented as CIDRs here.
+         Setup.problem restricts HTTP to numeric private hosts on port 8765. -->
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>
