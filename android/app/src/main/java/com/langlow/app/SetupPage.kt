@@ -188,7 +188,7 @@ fun SetupPage(model: GlowModel) {
                 Text("Export Setup JSON")
             }
         }
-        TextButton({ modal = SetupModal.ABOUT }, Modifier.fillMaxWidth()) { Text("About LanGlow") }
+        TextButton({ model.about = true }, Modifier.fillMaxWidth()) { Text("About LanGlow") }
         Spacer(Modifier.height(18.dp))
     }
     modal?.let { SetupDialog(it, draft) { modal = null } }

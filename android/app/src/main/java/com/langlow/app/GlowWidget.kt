@@ -24,7 +24,7 @@ import kotlinx.coroutines.launch
 
 class GlowWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        render(context, null, "Refresh")
+        render(context, lastLight, "Refresh")
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -34,6 +34,7 @@ class GlowWidget : AppWidgetProvider() {
             return
         }
         val app = context.applicationContext
+        val slots = WidgetPreferences.load(app)
         val pendingResult = goAsync()
         // Enqueue in tap order. Only WorkManager owns the LAN operation, so a
         // slow Bridge reply can outlive the broadcast without replaying a tap.
@@ -41,7 +42,8 @@ class GlowWidget : AppWidgetProvider() {
             try {
                 render(app, null, "Connecting…")
                 val request = OneTimeWorkRequestBuilder<WidgetWorker>()
-                    .setInputData(workDataOf("action" to action, "issued" to System.currentTimeMillis()))
+                    .setInputData(workDataOf("action" to action, "issued" to System.currentTimeMillis(),
+                        "slots" to slots.encode()))
                     .build()
                 val manager = WorkManager.getInstance(app)
                 manager.enqueueUniqueWork("com.langlow.app.widget", ExistingWorkPolicy.APPEND_OR_REPLACE, request)
@@ -60,11 +62,16 @@ class GlowWidget : AppWidgetProvider() {
 
     companion object {
         private val commands = mapOf(
-            "toggle" to R.id.widget_toggle, "warm" to R.id.widget_warm,
+            "toggle" to R.id.widget_toggle, "slot_a" to R.id.widget_slot_a, "slot_b" to R.id.widget_slot_b,
             "white" to R.id.widget_white, "refresh" to R.id.widget_refresh
         )
 
+        @Volatile private var lastLight: Light? = null
+
+        fun updateSlots(context: Context) = render(context, lastLight, "Refresh")
+
         fun render(context: Context, light: Light?, fallback: String = "Offline") {
+            lastLight = light
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, GlowWidget::class.java))
             if (ids.isEmpty()) return
@@ -74,7 +81,38 @@ class GlowWidget : AppWidgetProvider() {
                 light.on -> "On · ${light.brightness}%"
                 else -> "Off"
             }
-            view.setTextViewText(R.id.widget_refresh, "↻  $label")
+            view.setContentDescription(R.id.widget_title, "LanGlow · $label")
+            view.setContentDescription(R.id.widget_refresh, "Refresh · $label")
+            val on = light?.on == true
+            val status = when {
+                on -> R.drawable.widget_dot_green
+                light != null -> R.drawable.widget_dot_muted
+                fallback == "Offline" -> R.drawable.widget_dot_red
+                else -> R.drawable.widget_dot_amber
+            }
+            view.setImageViewResource(R.id.widget_status, status)
+            view.setInt(R.id.widget_toggle, "setBackgroundResource",
+                if (on) R.drawable.widget_on else R.drawable.widget_action)
+            view.setImageViewResource(R.id.widget_toggle_dot,
+                if (on) R.drawable.widget_dot_on else R.drawable.widget_dot_power)
+            view.setTextColor(R.id.widget_toggle_label,
+                context.getColor(if (on) R.color.widget_action else R.color.widget_action_text))
+            view.setContentDescription(R.id.widget_toggle, "Power · $label")
+
+            fun highlight(id: Int, active: Boolean) {
+                view.setInt(id, "setBackgroundResource",
+                    if (active) R.drawable.widget_active else R.drawable.widget_action)
+            }
+            highlight(R.id.widget_white, light != null && on && !light.color && light.temp >= 90)
+            val slots = WidgetPreferences.load(context)
+            fun slot(id: Int, text: Int, dot: Int, color: QuickColor) {
+                view.setTextViewText(text, color.label)
+                view.setContentDescription(id, color.title)
+                view.setImageViewResource(dot, color.dotResource())
+                highlight(id, light != null && color.matches(light))
+            }
+            slot(R.id.widget_slot_a, R.id.widget_slot_a_label, R.id.widget_slot_a_dot, slots.a)
+            slot(R.id.widget_slot_b, R.id.widget_slot_b_label, R.id.widget_slot_b_dot, slots.b)
             val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             for ((command, id) in commands) {
                 val intent = Intent(context, GlowWidget::class.java).setAction(command)
@@ -90,12 +128,8 @@ class GlowWidget : AppWidgetProvider() {
 class WidgetWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val ctx = applicationContext
-        val action = when (inputData.getString("action")) {
-            "toggle" -> Action.Toggle
-            "warm" -> Action.Adjust(moods[0].light)
-            "white" -> Action.Adjust(moods[1].light)
-            else -> Action.Status
-        }
+        val slots = QuickSlots.decode(inputData.getString("slots"))
+        val action = slots.command(inputData.getString("action").orEmpty())
         try {
             val setup = Storage.load(ctx)
             if (setup == null) {
@@ -116,4 +150,27 @@ class WidgetWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         }
         return Result.success()
     }
+}
+
+internal object WidgetPreferences {
+    private fun store(context: Context) =
+        SlotStore(context.getSharedPreferences("widget", Context.MODE_PRIVATE))
+
+    fun load(context: Context) = store(context).load()
+
+    fun save(context: Context, slots: QuickSlots) {
+        store(context).save(slots)
+        GlowWidget.updateSlots(context)
+    }
+}
+
+private fun QuickColor.dotResource() = when (this) {
+    QuickColor.BLUE -> R.drawable.widget_dot_blue
+    QuickColor.PURPLE -> R.drawable.widget_dot_purple
+    QuickColor.RED -> R.drawable.widget_dot_red
+    QuickColor.WARM -> R.drawable.widget_dot_warm
+    QuickColor.CYAN -> R.drawable.widget_dot_cyan
+    QuickColor.AMBER -> R.drawable.widget_dot_amber
+    QuickColor.PINK -> R.drawable.widget_dot_pink
+    QuickColor.GREEN -> R.drawable.widget_dot_green
 }

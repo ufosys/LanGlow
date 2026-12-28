@@ -1,5 +1,4 @@
 <resources>
-    <color name="widget_background">#171820</color>
     <color name="widget_border">#494039</color>
     <color name="widget_action">#302E34</color>
     <color name="widget_power">#FFBF70</color>

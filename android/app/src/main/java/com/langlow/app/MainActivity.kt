@@ -29,7 +29,7 @@ class MainActivity : ComponentActivity() {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 model.visible = true
                 try {
-                    snapshotFlow { model.setup to model.editing }.collectLatest { (setup, editing) ->
+                    snapshotFlow { model.setup to (model.editing || model.about) }.collectLatest { (setup, editing) ->
                         if (setup != null && !editing) {
                             while (true) {
                                 model.refresh()
@@ -49,6 +49,7 @@ class GlowModel(private val app: Application) : AndroidViewModel(app) {
     var loaded by mutableStateOf(false)
     var setup by mutableStateOf<Setup?>(null)
         private set
+    var about by mutableStateOf(false)
     var editing by mutableStateOf(false)
     var theme by mutableStateOf(Theme.MIDNIGHT)
         private set

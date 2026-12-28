@@ -1,18 +1,38 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent" android:layout_height="match_parent"
-    android:orientation="vertical" android:padding="8dp" android:background="@drawable/widget_background">
-    <TextView android:id="@+id/widget_title" android:layout_width="match_parent"
-        android:layout_height="wrap_content" android:gravity="center" android:text="@string/app_name"
-        android:textSize="14sp" android:textStyle="bold" android:textColor="@color/widget_title" />
-    <TextView android:id="@+id/widget_refresh" android:layout_width="match_parent"
-        android:layout_height="0dp" android:layout_weight="1"
-        android:gravity="center" android:text="↻  Refresh" android:textColor="@color/widget_status" android:textSize="12sp" />
+    android:orientation="vertical" android:paddingHorizontal="6dp" android:paddingVertical="4dp"
+    android:background="@drawable/widget_background">
     <LinearLayout android:layout_width="match_parent" android:layout_height="0dp"
-        android:layout_weight="1.5" android:orientation="horizontal">
-        <TextView android:id="@+id/widget_warm" style="@style/WidgetAction" android:text="Warm" />
-        <ImageView android:id="@+id/widget_toggle" style="@style/WidgetAction"
-            android:src="@drawable/widget_power" android:scaleType="centerInside"
-            android:padding="6dp" android:contentDescription="Toggle power" />
-        <TextView android:id="@+id/widget_white" style="@style/WidgetAction" android:text="White" />
+        android:layout_weight="2" android:orientation="horizontal" android:gravity="center_vertical"
+        android:layout_marginHorizontal="5dp" android:layout_marginBottom="3dp">
+        <LinearLayout android:id="@+id/widget_title" android:layout_width="0dp"
+            android:layout_weight="1" android:layout_height="match_parent" android:gravity="center_vertical"
+            android:orientation="horizontal" android:paddingStart="4dp">
+            <ImageView android:id="@+id/widget_status" style="@style/WidgetDot" android:src="@drawable/widget_dot_muted" />
+            <TextView style="@style/WidgetLabel" android:text="@string/app_name"
+                android:textColor="@color/widget_title" android:autoSizeMaxTextSize="16sp" />
+        </LinearLayout>
+        <ImageView android:id="@+id/widget_refresh" android:layout_width="36dp" android:layout_height="match_parent"
+            android:src="@drawable/widget_refresh" android:scaleType="centerInside"
+            android:contentDescription="Refresh light status" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="3" android:orientation="horizontal" android:layout_marginBottom="2dp">
+        <LinearLayout android:id="@+id/widget_toggle" style="@style/WidgetAction">
+            <ImageView android:id="@+id/widget_toggle_dot" style="@style/WidgetDot" android:src="@drawable/widget_dot_power" />
+            <TextView android:id="@+id/widget_toggle_label" style="@style/WidgetLabel" android:text="Power" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/widget_white" style="@style/WidgetAction">
+            <ImageView android:id="@+id/widget_white_dot" style="@style/WidgetDot" android:src="@drawable/widget_dot_white" />
+            <TextView android:id="@+id/widget_white_label" style="@style/WidgetLabel" android:text="White" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/widget_slot_a" style="@style/WidgetAction">
+            <ImageView android:id="@+id/widget_slot_a_dot" style="@style/WidgetDot" android:src="@drawable/widget_dot_blue" />
+            <TextView android:id="@+id/widget_slot_a_label" style="@style/WidgetLabel" android:text="Blue" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/widget_slot_b" style="@style/WidgetAction">
+            <ImageView android:id="@+id/widget_slot_b_dot" style="@style/WidgetDot" android:src="@drawable/widget_dot_purple" />
+            <TextView android:id="@+id/widget_slot_b_label" style="@style/WidgetLabel" android:text="Purple" />
+        </LinearLayout>
     </LinearLayout>
 </LinearLayout>

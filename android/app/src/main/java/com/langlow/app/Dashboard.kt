@@ -28,11 +28,11 @@ import java.util.Locale
 import kotlin.math.*
 
 @Composable
-fun Dashboard(model: GlowModel) {
+fun ControlPage(model: GlowModel) {
     val light = model.light
     Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
         PowerRing(model)
-        Panel {
+        Panel(compact = light.color) {
             Switcher(listOf("White", "Color"), if (light.color) 1 else 0) {
                 model.adjust(light.copy(color = it == 1))
             }
@@ -47,20 +47,6 @@ fun Dashboard(model: GlowModel) {
             }
         }
         Spacer(Modifier.height(12.dp))
-        TimerPanel(model)
-        Text("Mood presets", fontWeight = FontWeight.SemiBold, fontSize = 19.sp,
-            modifier = Modifier.padding(top = 20.dp, bottom = 12.dp))
-        moods.chunked(3).forEachIndexed { row, items ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items.forEachIndexed { i, mood ->
-                    MoodTile(mood, row * 3 + i, Modifier.weight(1f)) {
-                        model.adjust(mood.light, slug = mood.bridgeSlug)
-                    }
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-        }
-        Spacer(Modifier.height(24.dp))
     }
 }
 
@@ -95,8 +81,11 @@ private fun Level(title: String, value: Int, display: String, min: Int, tint: Co
 private fun ColorPicker(model: GlowModel) {
     val light = model.light
     val spectrum = remember { (0..6).map { Color.hsv(60f * it, 1f, 1f) } }
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(200.dp).padding(8.dp).semantics { contentDescription = "Hue and saturation wheel" }
+    val angles = listOf(0, 30, 56, 145, 185, 222, 273, 320)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceEvenly) {
+        val diameter = if (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 780) 146.dp else 172.dp
+        Canvas(Modifier.size(diameter).padding(8.dp).semantics { contentDescription = "Hue and saturation wheel" }
             .pointerInput(model) {
                 fun update(point: Offset) {
                     val x = point.x - size.width / 2f
@@ -126,13 +115,21 @@ private fun ColorPicker(model: GlowModel) {
             drawCircle(light.tint(), 9.dp.toPx(), position)
             drawCircle(Color.White, 9.dp.toPx(), position, style = Stroke(3.dp.toPx()))
         }
-    }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-        for (angle in listOf(0, 30, 56, 145, 185, 222, 273, 320)) {
-            Box(Modifier.weight(1f).height(40.dp).semantics { contentDescription = "Hue $angle degrees" }
-                .clickable { model.adjust(light.copy(hue = angle, saturation = 100)) },
-                contentAlignment = Alignment.Center) {
-                Box(Modifier.size(26.dp).background(Color.hsv(angle.toFloat(), 1f, 1f), CircleShape))
+        Column(Modifier.weight(1f).widthIn(max = 120.dp)) {
+            angles.chunked(2).forEach { pair ->
+                Row(Modifier.fillMaxWidth()) {
+                    for (angle in pair) {
+                        Box(Modifier.weight(1f).height(diameter / 4)
+                            .semantics { contentDescription = "Hue $angle degrees" }
+                            .clickable { model.adjust(light.copy(hue = angle, saturation = 100)) },
+                            contentAlignment = Alignment.Center) {
+                            val selected = light.hue == angle && light.saturation == 100
+                            val outline = if (selected) MaterialTheme.colorScheme.onSurface else Color.Transparent
+                            Box(Modifier.size(32.dp).border(1.5.dp, outline, CircleShape).padding(4.dp)
+                                .background(Color.hsv(angle.toFloat(), 1f, 1f), CircleShape))
+                        }
+                    }
+                }
             }
         }
     }
@@ -142,11 +139,11 @@ private fun ColorPicker(model: GlowModel) {
 }
 
 @Composable
-private fun TimerPanel(model: GlowModel) {
+fun TimerPage(model: GlowModel) {
     var open by remember { mutableStateOf(false) }
     var custom by remember { mutableStateOf("") }
     val deadline = model.until
-    var seconds by remember(deadline) { mutableIntStateOf(0) }
+    var seconds by remember(deadline) { mutableIntStateOf(((deadline - SystemClock.elapsedRealtime() + 999) / 1000).coerceAtLeast(0).toInt()) }
     LaunchedEffect(deadline) {
         if (deadline > 0) {
             do {
@@ -157,24 +154,40 @@ private fun TimerPanel(model: GlowModel) {
             model.reconnect()
         }
     }
-    Panel {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Bulb timer", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            if (seconds > 0) Text(String.format(Locale.ROOT, "%02d:%02d:%02d",
-                seconds / 3600, seconds / 60 % 60, seconds % 60), color = MaterialTheme.colorScheme.primary)
-            else Text("Off", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+    val c = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text("Bulb timer", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Text("The countdown runs on your light, even after you close LanGlow.",
+            color = c.onSurfaceVariant, fontSize = 14.sp)
+        val display = if (seconds == 0) "Off" else String.format(Locale.ROOT, "%02d:%02d:%02d",
+            seconds / 3600, seconds / 60 % 60, seconds % 60)
+        BoxWithConstraints(Modifier.fillMaxWidth().heightIn(min = 200.dp)
+            .background(Brush.radialGradient(listOf(c.primary.copy(alpha = .16f), Color.Transparent))),
+            contentAlignment = Alignment.Center) {
+            val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+            val size = min(58f, maxWidth.value / (5.5f * scale))
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(display, fontSize = size.sp, fontWeight = FontWeight.SemiBold, color = c.primary,
+                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                    lineHeight = (size * 1.25f).sp, maxLines = 1)
+                Text(if (seconds > 0) "Remaining" else "No timer set", color = c.onSurfaceVariant)
+            }
         }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf(15, 30, 60, -1, 0).forEach { n ->
-                val label = when (n) { -1 -> "Custom"; 0 -> "Cancel"; else -> "${n}m" }
-                Box(Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)
-                    .clickable { if (n < 0) open = true else model.timer(n) }
-                    .padding(horizontal = 11.dp, vertical = 12.dp)) {
-                    Text(label, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        val columns = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f) 2 else 4
+        listOf(15, 30, 60, 120).chunked(columns).forEach { durations ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                durations.forEach { n ->
+                    FilledTonalButton({ model.timer(n) }, Modifier.weight(1f).heightIn(min = 50.dp),
+                        contentPadding = PaddingValues(6.dp),
+                        colors = ButtonDefaults.filledTonalButtonColors(c.surfaceVariant, c.onSurface)) {
+                        Text(if (n == 120) "2h" else "${n}m")
+                    }
                 }
             }
         }
+        Button({ open = true }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Custom") }
+        OutlinedButton({ model.timer(0) }, Modifier.fillMaxWidth().heightIn(min = 50.dp)) { Text("Cancel") }
     }
     if (open) AlertDialog(
         onDismissRequest = { open = false }, title = { Text("Set a timer") },
@@ -191,15 +204,72 @@ private fun TimerPanel(model: GlowModel) {
     )
 }
 
+@Composable
+fun PresetsPage(model: GlowModel) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var slots by remember { mutableStateOf(WidgetPreferences.load(context)) }
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Mood presets", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        moods.chunked(2).forEachIndexed { row, items ->
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                items.forEachIndexed { i, mood ->
+                    MoodTile(mood, row * 2 + i, Modifier.weight(1f).fillMaxHeight()) {
+                        model.adjust(mood.light, slug = mood.bridgeSlug)
+                    }
+                }
+            }
+        }
+        Panel {
+            Text("Widget quick colors", fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
+            Text("Choose a shortcut for each home screen button.", fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SlotPicker("Slot A", slots.a) {
+                slots = slots.copy(a = it)
+                WidgetPreferences.save(context, slots)
+            }
+            SlotPicker("Slot B", slots.b) {
+                slots = slots.copy(b = it)
+                WidgetPreferences.save(context, slots)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SlotPicker(label: String, selected: QuickColor, choose: (QuickColor) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    val c = MaterialTheme.colorScheme
+    Box {
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surfaceVariant)
+            .clickable { expanded = true }.padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(22.dp).background(selected.light.tint(), CircleShape))
+            Column(Modifier.weight(1f)) {
+                Text(label, color = c.onSurfaceVariant, fontSize = 12.sp)
+                Text(selected.title, fontWeight = FontWeight.SemiBold)
+            }
+            Text("Change", fontSize = 13.sp, color = c.primary)
+        }
+        DropdownMenu(expanded, { expanded = false }) {
+            QuickColor.entries.forEach { choice ->
+                DropdownMenuItem(text = { Text(choice.title) },
+                    leadingIcon = { Box(Modifier.size(20.dp).background(choice.light.tint(), CircleShape)) },
+                    onClick = { choose(choice); expanded = false })
+            }
+        }
+    }
+}
+
 private val skies = listOf(0xFF753A42, 0xFF23598F, 0xFF496258, 0xFF8F2546, 0xFF3B1488, 0xFF1C2547)
 
 @Composable
 private fun MoodTile(mood: Mood, index: Int, modifier: Modifier, select: () -> Unit) {
     val base = Color(skies[index])
     val tint = if (index == 5) Color(0xFF766EBE) else mood.light.tint()
-    Box(modifier.height(96.dp).clip(RoundedCornerShape(17.dp)).clickable(onClick = select),
-        contentAlignment = Alignment.BottomCenter) {
-        Canvas(Modifier.matchParentSize()) {
+    Column(modifier.clip(RoundedCornerShape(20.dp)).background(Ink).clickable(onClick = select),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        Canvas(Modifier.fillMaxWidth().height(86.dp)) {
             val w = size.width
             val h = size.height
             drawRect(Brush.verticalGradient(listOf(base, tint, Ink)))
@@ -219,8 +289,8 @@ private fun MoodTile(mood: Mood, index: Int, modifier: Modifier, select: () -> U
                 drawPath(ridge, Ink.copy(.34f + n * .2f))
             }
         }
-        Text(mood.name, Modifier.padding(bottom = 11.dp, start = 3.dp, end = 3.dp), color = Color.White,
-            fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 2,
+        Text(mood.name, Modifier.padding(vertical = 10.dp, horizontal = 6.dp), color = Color.White,
+            fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }

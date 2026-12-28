@@ -12,8 +12,8 @@ android {
         applicationId = "com.langlow.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.0.2"
     }
     val signingPath = providers.environmentVariable("LANGLOW_KEYSTORE_PATH").orNull
     val storePass = providers.environmentVariable("LANGLOW_KEYSTORE_PASSWORD").orNull
